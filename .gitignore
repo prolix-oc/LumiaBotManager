@@ -1,0 +1,5 @@
+CLAUDE.md
+node_modules/
+bun.lock
+.env
+examples/
