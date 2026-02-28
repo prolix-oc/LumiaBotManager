@@ -399,12 +399,13 @@ export class ResponseCoordinator {
     return !recentBanter;
   }
 
-  completeTurn(turnId: string, responseContent: string): ResponseTurn | undefined {
+  completeTurn(turnId: string, responseContent: string, responseMessageId?: string): ResponseTurn | undefined {
     const turn = this.turns.get(turnId);
     if (!turn) return undefined;
 
     turn.status = 'responded';
     turn.responseContent = responseContent;
+    turn.responseMessageId = responseMessageId;
     turn.respondedAt = new Date();
 
     this.advanceToNextTurn(turn);
@@ -460,6 +461,7 @@ export class ResponseCoordinator {
           respondingBotId: nextTurn.botId,
           replyingToBotId: completedTurn.botId,
           replyingToBotName: this.botRegistry.getBot(completedTurn.botId)?.name || 'Unknown',
+          replyToMessageId: completedTurn.responseMessageId,
           turnCount: completedTurn.context.turnCount + 1,
         };
 
@@ -544,6 +546,7 @@ export class ResponseCoordinator {
       respondingBotId: nextBotId,
       replyingToBotId: completedTurn.botId,
       replyingToBotName: this.botRegistry.getBot(completedTurn.botId)?.name || 'Unknown',
+      replyToMessageId: completedTurn.responseMessageId,
       turnCount: completedTurn.context.turnCount + 1,
     };
 

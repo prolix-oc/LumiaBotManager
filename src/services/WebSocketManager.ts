@@ -246,7 +246,7 @@ export class WebSocketManager {
   }
 
   private handleResponseComplete(ws: ExtendedWebSocket, payload: ResponseCompletePayload): void {
-    const turn = this.coordinator.completeTurn(payload.turnId, payload.responseContent);
+    const turn = this.coordinator.completeTurn(payload.turnId, payload.responseContent, payload.responseMessageId);
     
     if (!turn) {
       this.sendError(ws, 'TURN_NOT_FOUND', `Turn ${payload.turnId} not found`);

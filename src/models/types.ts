@@ -56,6 +56,8 @@ export interface MessageContext {
   // Who this bot is replying to (for natural conversational context)
   replyingToBotId?: string;
   replyingToBotName?: string;
+  // Discord message ID to reply to (for threading bot responses)
+  replyToMessageId?: string;
   // Spatial awareness: other bots in the same guild
   nearbyBots?: BotPresence[];
 }
@@ -77,6 +79,7 @@ export interface ResponseTurn {
   order: number;
   context: MessageContext;
   responseContent?: string;
+  responseMessageId?: string; // Discord message ID of the bot's response
   respondedAt?: Date;
   timeoutAt: Date;
 }
@@ -183,6 +186,7 @@ export interface ResponseCompletePayload {
   turnId: string;
   botId: string;
   responseContent: string;
+  responseMessageId?: string; // Discord message ID of the bot's response
   nextBotId?: string;
 }
 
