@@ -3,7 +3,9 @@ import { createServer } from 'http';
 import { loadConfig, validateConfig } from '../utils/config.js';
 import { createLogger, getMemoryUsage } from '../utils/logger.js';
 import { BotRegistry } from '../services/BotRegistry.js';
+import { OrchestratorKnowledgeService } from '../services/OrchestratorKnowledgeService.js';
 import { ResponseCoordinator } from '../services/ResponseCoordinator.js';
+import { StateStore } from '../services/StateStore.js';
 import { WebSocketManager } from '../services/WebSocketManager.js';
 import { setupRoutes } from './routes.js';
 import { HealthStatus } from '../models/types.js';
@@ -12,27 +14,51 @@ const config = loadConfig();
 validateConfig(config);
 
 const logger = createLogger(process.env.LOG_LEVEL, process.env.LOG_FORMAT);
-const app = express();
-const server = createServer(app);
-
 const botRegistry = new BotRegistry(process.env.LOG_LEVEL);
+const stateStore = new StateStore();
+const orchestratorKnowledgeService = new OrchestratorKnowledgeService(config, process.env.LOG_LEVEL);
 const coordinator = new ResponseCoordinator(
   {
+    councilFamilyName: config.councilFamilyName,
     maxResponseTurns: config.maxResponseTurns,
     responseTimeoutMs: config.responseTimeoutMs,
+    responseLeaseMs: config.responseLeaseMs,
     banterCooldownMs: config.banterCooldownMs,
+    sessionInactivityMs: config.sessionInactivityMs,
+    silencePassLimit: config.silencePassLimit,
+    impulseSpeakThreshold: config.impulseSpeakThreshold,
     enableBanterSystem: config.enableBanterSystem,
     enableResponseCap: config.enableResponseCap,
     enableCrossGuildDetection: config.enableCrossGuildDetection,
   },
   botRegistry,
-  process.env.LOG_LEVEL
+  process.env.LOG_LEVEL,
+  stateStore
 );
+
+if (config.knowledgeEnabled) {
+  await orchestratorKnowledgeService.loadFromDirectory(config.knowledgeDir);
+  logger.info('Loaded orchestrator knowledge graph documents', {
+    directory: config.knowledgeDir,
+    documentCount: orchestratorKnowledgeService.getDocumentCount(),
+    chunkCount: orchestratorKnowledgeService.getChunkCount(),
+    vectorEnabled: config.knowledgeVectorEnabled,
+    vectorReady: orchestratorKnowledgeService.isVectorReady(),
+  });
+} else {
+  logger.info('Orchestrator-side knowledge graph disabled');
+}
+
+const app = express();
+const server = createServer(app);
 
 const wsManager = new WebSocketManager(
   server,
   botRegistry,
   coordinator,
+  orchestratorKnowledgeService,
+  stateStore,
+  config.responseLeaseMs,
   config.wsHeartbeatIntervalMs,
   process.env.LOG_LEVEL
 );
@@ -89,10 +115,11 @@ const PORT = config.port;
 const HOST = config.host;
 
 server.listen(PORT, HOST, () => {
-  logger.info(`Lumia Orchestrator server started`, {
+  logger.info(`${config.councilFamilyName || 'Lumia'} Orchestrator server started`, {
     port: PORT,
     host: HOST,
     environment: process.env.NODE_ENV,
+    councilFamilyName: config.councilFamilyName || undefined,
   });
 });
 

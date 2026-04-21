@@ -9,6 +9,8 @@ A master orchestration server for coordinating multiple LumiaBot instances, enab
 - **Bantering System**: Create interactive "bantering" between multiple bots
 - **Safety Caps**: Hard cap response turns to prevent runaway bot responses
 - **Cross-Guild Detection**: Detect when mentioned bots don't share a guild and allow independent responses
+- **Shared Knowledge Layer**: Load markdown/frontmatter docs directly into the orchestrator for collective lookups
+- **Vector Retrieval**: Optional LanceDB-backed semantic search with HNSW-PQ indexing and OpenAI-compatible embeddings
 - **Real-time Communication**: WebSocket-based communication for low-latency coordination
 - **REST API**: HTTP endpoints for management and monitoring
 
@@ -78,7 +80,22 @@ NODE_ENV=production
 
 # Security
 API_KEY=your-super-secret-api-key-min-16-chars
+COUNCIL_FAMILY_NAME=Lumias
 JWT_SECRET=your-jwt-secret
+
+# Orchestrator Knowledge Graph
+KNOWLEDGE_GRAPH_ENABLED=true
+KNOWLEDGE_GRAPH_DIR=./knowledge_documents
+KNOWLEDGE_GRAPH_TOP_K=8
+KNOWLEDGE_ONLY_INCLUDE_OVER=0.2
+
+# Optional LanceDB vector search
+KNOWLEDGE_VECTOR_ENABLED=false
+KNOWLEDGE_VECTOR_DB_DIR=./data/lancedb
+KNOWLEDGE_VECTOR_EMBEDDING_BASE_URL=https://api.openai.com/v1
+KNOWLEDGE_VECTOR_EMBEDDING_API_KEY=your-embedding-api-key
+KNOWLEDGE_VECTOR_EMBEDDING_MODEL=text-embedding-3-large
+KNOWLEDGE_VECTOR_EMBEDDING_BATCH_SIZE=20
 
 # Bot Coordination Settings
 MAX_RESPONSE_TURNS=5
@@ -108,6 +125,56 @@ bun run dev
 # Production mode
 bun run start
 ```
+
+## Orchestrator Knowledge Documents
+
+The orchestrator can load its own shared markdown knowledge corpus from `KNOWLEDGE_GRAPH_DIR`.
+These files use the same frontmatter format as the bot-side `knowledge_documents/` folder.
+
+Example:
+
+```md
+---
+topic: frontmatter
+title: Shared Frontmatter Notes
+keywords: frontmatter, metadata, markdown
+type: document
+priority: 8
+---
+
+Shared orchestrator knowledge goes here.
+```
+
+This is useful when you want one central source of truth for `KNOWLEDGE_GRAPH_SOURCE_MODE=1` or a second shared layer for `KNOWLEDGE_GRAPH_SOURCE_MODE=2`.
+
+### Converting MkDocs-style docs
+
+If you have Zensical or MkDocs-style docs, place them in `knowledge_documents/to_convert/` and run:
+
+```bash
+bun run convert-knowledge-docs
+```
+
+This writes converted frontmatter docs into `knowledge_documents/converted/`.
+The converter uses the document title plus its parent category path to generate frontmatter metadata and normalizes common MkDocs constructs like admonitions and tab blocks.
+By default it wipes the output directory first so stale converted docs do not linger. Pass `--no-clean` if you want to preserve existing output.
+
+Files inside `knowledge_documents/to_convert/` are ignored by the orchestrator loader, so only the converted output is embedded and indexed at startup.
+
+If `KNOWLEDGE_VECTOR_ENABLED=true`, the orchestrator will also:
+
+- chunk each document for retrieval,
+- prepend title/topic/keywords into each chunk for stronger semantic relevance,
+- embed chunks through your configured OpenAI-compatible endpoint,
+- store them in LanceDB,
+- build an HNSW-PQ vector index plus a full-text index,
+- run hybrid retrieval for better QA-style lookups.
+
+Scoring notes:
+
+- LanceDB vector search is distance-based, so lower cosine distance is better.
+- LanceDB FTS search is BM25-based, so higher relevance is better.
+- The orchestrator normalizes those signals into a shared 0-1 relevance score, blends them with metadata weighting, and filters out low-confidence hits using `KNOWLEDGE_ONLY_INCLUDE_OVER`.
 
 ## API Endpoints
 

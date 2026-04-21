@@ -90,12 +90,16 @@ export class BotRegistry {
     }
   }
 
-  updateBotHeartbeat(botId: string, guilds?: string[]): void {
+  updateBotHeartbeat(botId: string, guilds?: string[], instanceId?: string): void {
     const bot = this.bots.get(botId);
     if (!bot) return;
 
     bot.lastHeartbeat = new Date();
     bot.isOnline = true;
+
+    if (instanceId) {
+      bot.instanceId = instanceId;
+    }
 
     if (guilds && JSON.stringify(guilds) !== JSON.stringify(bot.guilds)) {
       this.removeBotFromGuilds(bot);

@@ -135,6 +135,8 @@ export function setupRoutes(
       context: turn.context,
       responseContent: turn.responseContent,
       respondedAt: turn.respondedAt,
+      responseAckSentAt: turn.responseAckSentAt,
+      responseAckReceivedAt: turn.responseAckReceivedAt,
       timeoutAt: turn.timeoutAt,
     });
   });
